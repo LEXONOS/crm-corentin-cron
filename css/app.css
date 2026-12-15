@@ -108,6 +108,28 @@ img{display:block;max-width:100%}
 .secret summary{cursor:pointer;color:var(--ink-2)}
 .secret p{background:var(--bg);padding:8px 10px;border-radius:8px}
 .otp{font:600 26px/1 ui-monospace,Menlo,monospace!important;letter-spacing:.35em;text-align:center;padding:14px 10px!important}
+.auth__ou{text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink-3)}
+.auth__oubli{margin-top:14px;font-size:12.5px;color:var(--ink-2);text-align:center}
+.auth__oubli summary{color:var(--ink-3);font-weight:600}
+.auth__oubli p{text-align:left;background:var(--bg);border-radius:var(--r-s);padding:10px 12px;margin:8px 0 0}
+.pw{position:relative}
+.pw input{padding-right:46px!important}
+.pw__eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;background:none;color:var(--ink-3);cursor:pointer;display:grid;place-items:center;border-radius:8px}
+.pw__eye.is-on{color:var(--ink)}
+.force{display:flex;align-items:center;gap:10px;margin-top:2px}
+.force__bar{flex:1;height:4px;border-radius:9px;background:var(--grey-bg);overflow:hidden}
+.force__bar i{display:block;height:100%;width:0;border-radius:9px;background:var(--red);transition:width .3s var(--ease),background .3s}
+.force[data-n="1"] .force__bar i{width:45%;background:var(--gold)}
+.force[data-n="2"] .force__bar i{width:75%;background:#9bb06a}
+.force[data-n="3"] .force__bar i{width:100%;background:var(--green)}
+.force__txt{white-space:nowrap}
+.btn--otp{min-height:48px;margin:2px 0 12px}
+.qr--small img{width:132px;height:132px}
+.reg-det{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.reg-det summary{font-weight:600;color:var(--ink-2);padding:2px 0}
+.reg-det .form{margin-top:12px}
+.inv{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:4px 0}
+.inv p{margin:0}
 .boot{min-height:100vh;display:grid;place-items:center;background:var(--ink)}
 .chargement{display:flex;align-items:center;gap:12px;justify-content:center;padding:80px 0;color:var(--ink-3)}
 .spin{width:18px;height:18px;border-radius:50%;border:2px solid var(--line-2);border-top-color:var(--ink);animation:spin .8s linear infinite}

@@ -1,5 +1,5 @@
 // Espace pro de Corentin Cron : connexion sécurisée (mot de passe + code à 6 chiffres), navigation, recherche, alertes en temps réel
-import { html, ic, mount, $, $$, toast, openModal, closeModal, nom, telAff, norm, bip, copier } from './core.js';
+import { html, ic, mount, $, $$, toast, openModal, closeModal, nom, telAff, norm, bip, copier, identifiant, idCourt, ressembleCode, forceMdp } from './core.js';
 import { sb, DB, DEMO, loadAll, ecouter, arreterEcoute, byId, update, noter } from './store.js';
 import { ouvertes, dues, titreBien, modeleDeTache, docsManquants, DOCS } from './logic.js';
 import { ACTIONS, act, setRefresh, refresh, composer, planifier, reporter, faire, issueAppel, LEAD_LABEL } from './ui.js';
@@ -25,64 +25,98 @@ function ecranAuth(contenu) {
 }
 const erreurAuth = (f, msg) => { const e = f.querySelector('.auth__err'); e.textContent = msg; };
 
+function oeil(champ) {
+  const b = champ.parentElement.querySelector('.pw__eye');
+  if (b) b.addEventListener('click', () => { const v = champ.type === 'password'; champ.type = v ? 'text' : 'password'; b.setAttribute('aria-label', v ? 'Masquer le mot de passe' : 'Afficher le mot de passe'); b.classList.toggle('is-on', v); });
+}
+
 function ecranConnexion(msg = '', email = '') {
   ecranAuth(html`<h1 class="auth__t">Connexion</h1>${msg ? html`<p class="auth__msg">${msg}</p>` : ''}
     <form id="f-login" class="form" novalidate>
-      <div class="f"><label for="l-email">Identifiant</label><input id="l-email" name="email" type="email" autocomplete="username" required value="${email}"></div>
-      <div class="f"><label for="l-mdp">Mot de passe</label><input id="l-mdp" name="mdp" type="password" autocomplete="current-password" required></div>
+      <div class="f"><label for="l-id">Identifiant</label><input id="l-id" name="ident" type="text" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required value="${email ? idCourt(email) : ''}" placeholder="corentin"></div>
+      <div class="f"><label for="l-mdp">Mot de passe <span class="auth__ou">ou code d’accès</span></label>
+        <div class="pw"><input id="l-mdp" name="mdp" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required><button class="pw__eye" type="button" aria-label="Afficher le mot de passe">${ic('eye')}</button></div>
+        <small>Première connexion : tapez ici le code d’accès reçu, du type 3F7A2-91BC0.</small></div>
       <p class="auth__err" role="alert"></p>
       <button class="btn btn--dark btn--full" type="submit">Continuer</button>
     </form>
-    <button class="btn btn--link btn--full" type="button" id="vers-activation">Première connexion avec un code d’accès</button>`);
+    <details class="auth__oubli"><summary>Mot de passe oublié ?</summary>
+      <p>Demandez un nouveau code d’accès à votre administrateur (Réglages, Équipe). Tapez-le ici à la place du mot de passe : vous choisirez un nouveau mot de passe et vous scannerez un nouveau QR code.</p></details>`);
   const f = $('#f-login');
+  oeil(f.mdp);
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     erreurAuth(f, '');
-    if (!f.email.value || !f.mdp.value) { erreurAuth(f, 'Identifiant et mot de passe requis.'); return; }
+    const email = identifiant(f.ident.value), secret = f.mdp.value;
+    if (!email || !secret) { erreurAuth(f, 'Identifiant et mot de passe (ou code d’accès) requis.'); return; }
     const btn = f.querySelector('[type=submit]');
     btn.disabled = true;
-    const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim().toLowerCase(), password: f.mdp.value });
-    btn.disabled = false;
-    if (error) { erreurAuth(f, /invalid/i.test(error.message) ? 'Identifiant ou mot de passe incorrect.' : /rate|many/i.test(error.message) ? 'Trop de tentatives, réessayez dans quelques minutes.' : error.message); return; }
-    etapeCode();
+    try {
+      if (ressembleCode(secret)) {
+        const { data, error } = await sb.rpc('cc_code_valide', { p_email: email, p_code: secret });
+        if (!error && data && data.ok) { ecranCreation(email, secret, data); return; }
+        if (!error && data && data.raison && data.raison !== 'aucune') { erreurAuth(f, data.erreur); return; }
+      }
+      const { error } = await sb.auth.signInWithPassword({ email, password: secret });
+      if (error) {
+        erreurAuth(f, /invalid/i.test(error.message) ? 'Identifiant ou mot de passe incorrect. Première connexion ? Utilisez le code d’accès reçu à la place du mot de passe.' : /rate|many/i.test(error.message) ? 'Trop de tentatives, réessayez dans quelques minutes.' : 'Connexion impossible : ' + error.message);
+        return;
+      }
+      etapeCode();
+    } catch (x) {
+      erreurAuth(f, 'Connexion impossible pour le moment : vérifiez votre connexion internet.');
+    } finally { btn.disabled = false; }
   });
-  $('#vers-activation').addEventListener('click', () => ecranActivation());
-  (email ? f.mdp : f.email).focus();
+  (email ? f.mdp : f.ident).focus();
 }
 
-function ecranActivation() {
-  ecranAuth(html`<h1 class="auth__t">Première connexion</h1>
-    <p class="auth__lead">Saisissez l’identifiant et le code d’accès reçus, puis choisissez votre mot de passe.</p>
-    <form id="f-act" class="form" novalidate>
-      <div class="f"><label for="a-email">Identifiant</label><input id="a-email" name="email" type="email" autocomplete="username" required></div>
-      <div class="f"><label for="a-code">Code d’accès</label><input id="a-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX" class="mono" required></div>
-      <div class="f"><label for="a-mdp1">Mot de passe (10 caractères minimum)</label><input id="a-mdp1" name="mdp1" type="password" autocomplete="new-password" minlength="10" required></div>
-      <div class="f"><label for="a-mdp2">Confirmer le mot de passe</label><input id="a-mdp2" name="mdp2" type="password" autocomplete="new-password" minlength="10" required></div>
+// Code accepté : la personne choisit son identifiant et son mot de passe
+async function ecranCreation(email, code, info) {
+  const prenom = String(info.nom || '').split(/[\s·]+/)[0];
+  if (info.compte_existant) {
+    const { data } = await sb.rpc('cc_activer_compte', { p_email: email, p_code: code, p_password: null, p_identifiant: null });
+    ecranConnexion(data && data.ok ? 'Accès ajouté à votre compte existant : connectez-vous avec votre mot de passe habituel.' : (data && data.erreur) || 'Activation impossible.', email);
+    return;
+  }
+  ecranAuth(html`<h1 class="auth__t">Bienvenue${prenom ? ' ' + prenom : ''}</h1>
+    <p class="auth__lead">Code accepté. Choisissez l’identifiant et le mot de passe qui vous serviront pour vous connecter.</p>
+    <form id="f-cree" class="form" novalidate>
+      <div class="f"><label for="c-id">Votre identifiant</label><input id="c-id" name="ident" type="text" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="${idCourt(email)}" required>
+        <small>Un mot simple suffit, ou votre adresse e-mail.</small></div>
+      <div class="f"><label for="c-mdp1">Mot de passe</label>
+        <div class="pw"><input id="c-mdp1" name="mdp1" type="password" autocomplete="new-password" minlength="10" required><button class="pw__eye" type="button" aria-label="Afficher le mot de passe">${ic('eye')}</button></div>
+        <div class="force" data-n="0" aria-live="polite"><span class="force__bar"><i></i></span><small class="force__txt">10 caractères minimum</small></div></div>
+      <div class="f"><label for="c-mdp2">Confirmer le mot de passe</label><input id="c-mdp2" name="mdp2" type="password" autocomplete="new-password" minlength="10" required></div>
       <p class="auth__err" role="alert"></p>
-      <button class="btn btn--dark btn--full" type="submit">Activer mon accès</button>
+      <button class="btn btn--dark btn--full" type="submit">Créer mon accès</button>
     </form>
-    <button class="btn btn--link btn--full" type="button" id="vers-login">J’ai déjà mon accès</button>`);
-  const f = $('#f-act');
+    <button class="btn btn--link btn--full" type="button" id="retour">Revenir à la connexion</button>`);
+  const f = $('#f-cree');
+  oeil(f.mdp1);
+  const jauge = () => { const r = forceMdp(f.mdp1.value); f.querySelector('.force').dataset.n = r.n; f.querySelector('.force__txt').textContent = r.txt || '10 caractères minimum'; };
+  f.mdp1.addEventListener('input', jauge);
+  $('#retour').addEventListener('click', () => ecranConnexion('', email));
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     erreurAuth(f, '');
-    const email = f.email.value.trim().toLowerCase();
-    if (!email || !f.code.value.trim()) { erreurAuth(f, 'Identifiant et code requis.'); return; }
-    if (f.mdp1.value.length < 10) { erreurAuth(f, 'Le mot de passe doit faire au moins 10 caractères.'); return; }
-    if (f.mdp1.value !== f.mdp2.value) { erreurAuth(f, 'Les deux mots de passe sont différents.'); return; }
+    const ident = identifiant(f.ident.value);
+    if (!ident || !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(ident)) { erreurAuth(f, 'Identifiant invalide : lettres, chiffres, point ou tiret.'); f.ident.focus(); return; }
+    if (f.mdp1.value.length < 10) { erreurAuth(f, 'Le mot de passe doit faire au moins 10 caractères.'); f.mdp1.focus(); return; }
+    if (f.mdp1.value !== f.mdp2.value) { erreurAuth(f, 'Les deux mots de passe sont différents.'); f.mdp2.focus(); return; }
     const btn = f.querySelector('[type=submit]');
     btn.disabled = true;
-    const { data, error } = await sb.rpc('cc_activer', { p_email: email, p_code: f.code.value, p_password: f.mdp1.value });
-    if (error || !data) { btn.disabled = false; erreurAuth(f, 'Activation impossible pour le moment. Réessayez.'); return; }
-    if (!data.ok) { btn.disabled = false; erreurAuth(f, data.erreur); return; }
-    if (data.compte_existant) { ecranConnexion('Accès ajouté à votre compte existant : connectez-vous avec votre mot de passe habituel.', email); return; }
-    const r = await sb.auth.signInWithPassword({ email, password: f.mdp1.value });
-    btn.disabled = false;
-    if (r.error) { ecranConnexion('Accès activé. Connectez-vous avec votre nouveau mot de passe.', email); return; }
-    etapeCode();
+    try {
+      const { data, error } = await sb.rpc('cc_activer_compte', { p_email: email, p_code: code, p_password: f.mdp1.value, p_identifiant: ident });
+      if (error || !data) { erreurAuth(f, 'Activation impossible pour le moment. Réessayez.'); return; }
+      if (!data.ok) { erreurAuth(f, data.erreur); return; }
+      const r = await sb.auth.signInWithPassword({ email: data.identifiant, password: f.mdp1.value });
+      if (r.error) { ecranConnexion('Accès créé : connectez-vous avec votre identifiant et votre mot de passe.', data.identifiant); return; }
+      etapeCode();
+    } catch (x) {
+      erreurAuth(f, 'Activation impossible pour le moment : vérifiez votre connexion internet.');
+    } finally { btn.disabled = false; }
   });
-  $('#vers-login').addEventListener('click', () => ecranConnexion());
-  f.email.focus();
+  f.mdp1.focus();
 }
 
 function champCode(f, valider) {
@@ -145,10 +179,13 @@ async function ecranEnrolement() {
     $('#re').addEventListener('click', ecranEnrolement);
     return;
   }
-  ecranAuth(html`<h1 class="auth__t">Sécurisez votre accès</h1>
-    <ol class="steps"><li>Installez <b>Google Authenticator</b> sur votre téléphone, ou utilisez l’app <b>Mots de passe</b> de l’iPhone.</li>
-      <li>Scannez ce QR code avec l’application.</li><li>Saisissez le code à 6 chiffres qu’elle affiche.</li></ol>
-    <div class="qr"><img src="${srcQr(data.totp.qr_code)}" alt="QR code à scanner avec l’application d’authentification" width="184" height="184"></div>
+  const surTel = window.matchMedia('(max-width: 899px), (pointer: coarse)').matches;
+  ecranAuth(html`<h1 class="auth__t">Dernière étape : le code de sécurité</h1>
+    <p class="auth__lead">À chaque connexion, en plus du mot de passe, un code à 6 chiffres vous sera demandé. Il s’affiche dans une application de votre téléphone.</p>
+    <ol class="steps"><li>Installez <b>Google Authenticator</b>, ou utilisez l’app <b>Mots de passe</b> de l’iPhone.</li>
+      <li>${surTel ? html`Touchez « Ajouter dans mon application » ci-dessous.` : html`Scannez ce QR code avec l’application.`}</li><li>Saisissez le code à 6 chiffres qu’elle affiche.</li></ol>
+    ${data.totp.uri ? html`<a class="btn btn--gold btn--full btn--otp" href="${data.totp.uri}">${ic('shield')}<span>Ajouter dans mon application</span></a>` : ''}
+    <div class="qr ${surTel ? 'qr--small' : ''}"><img src="${srcQr(data.totp.qr_code)}" alt="QR code à scanner avec l’application d’authentification" width="184" height="184"></div>
     <details class="secret"><summary>Impossible de scanner ? Saisir la clé à la main</summary><p class="mono">${data.totp.secret}</p><button class="btn btn--ghost btn--sm" type="button" id="copie-cle">Copier la clé</button></details>
     <form id="f-enr" class="form" novalidate>
       <div class="f"><label for="e-code">Code à 6 chiffres</label><input id="e-code" name="code" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>

@@ -4,7 +4,24 @@ export const CONFIG = {
   key: 'sb_publishable_xQPyWknVMumeYNDeG1_osA_D7BpSv9H',
   site: 'https://vendre-maison-saumur.fr',
   nomAppli: 'Espace pro · Corentin Cron',
+  domaine: 'vendre-maison-saumur.fr',
 };
+
+// Identifiant de connexion : « corentin » suffit (complété en corentin@vendre-maison-saumur.fr), une adresse e-mail marche aussi
+export const identifiant = (v) => { const s = String(v || '').trim().toLowerCase().replace(/\s+/g, ''); return s && !s.includes('@') ? s + '@' + CONFIG.domaine : s; };
+export const idCourt = (e) => (e && e.endsWith('@' + CONFIG.domaine) ? e.slice(0, -CONFIG.domaine.length - 1) : e || '');
+// Un code d'accès ressemble à 3F7A2-91BC0 (10 caractères, tiret facultatif)
+export const ressembleCode = (v) => { const c = String(v || '').replace(/[^a-z0-9]/gi, '').toUpperCase(); return c.length === 10 && /^[0-9A-FOIL]+$/.test(c); };
+export function forceMdp(v) {
+  const s = String(v || '');
+  let n = 0;
+  if (s.length >= 10) n++;
+  if (s.length >= 14) n++;
+  if (/[a-z]/.test(s) && /[A-Z]/.test(s)) n++;
+  if (/\d/.test(s)) n++;
+  if (/[^A-Za-z0-9]/.test(s)) n++;
+  return s.length < 10 ? { n: 0, txt: s ? 'Trop court (10 caractères minimum)' : '' } : n <= 2 ? { n: 1, txt: 'Correct' } : n <= 3 ? { n: 2, txt: 'Bon' } : { n: 3, txt: 'Solide' };
+}
 
 // ---------- rendu HTML échappé ----------
 export const raw = (s) => ({ __raw: s == null ? '' : String(s) });
@@ -122,6 +139,8 @@ const P = {
   download: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
   euro: '<path d="M17.5 6.5A7 7 0 1 0 17.5 17.5M4 10h10M4 14h10"/>',
   house: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
 };
 export const ic = (n, cls = 'ic') => raw(`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`);
 

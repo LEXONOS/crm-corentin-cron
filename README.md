@@ -15,6 +15,12 @@ Adresse : **https://crm.vendre-maison-saumur.fr** (non indexé, accès sur invit
 
 Les messages partent du téléphone de Corentin (WhatsApp, SMS, e-mail) avec des modèles modifiables ; chaque envoi est noté et peut programmer sa relance.
 
+## Connexion
+- Identifiant court (« corentin » = corentin@vendre-maison-saumur.fr) ou adresse e-mail.
+- Première connexion : on tape le **code d'accès reçu à la place du mot de passe**, puis on choisit son identifiant et son mot de passe, puis on ajoute le code de sécurité (bouton « Ajouter dans mon application » sur téléphone, QR code sur ordinateur).
+- Mot de passe oublié ou téléphone perdu : l'administrateur crée un nouveau code (Réglages, Équipe), la personne refait la première connexion.
+- Chacun change son identifiant et son mot de passe dans Réglages, Mon compte (mot de passe actuel exigé ; les autres appareils sont déconnectés).
+
 ## Sécurité
 - Connexion en deux étapes obligatoire : mot de passe + code TOTP (Google Authenticator, app Mots de passe de l'iPhone).
 - Accès aux données uniquement pour les membres actifs **et** avec la double authentification validée (`aal2`), contrôlé par la base (RLS) via `cc_ok()`.

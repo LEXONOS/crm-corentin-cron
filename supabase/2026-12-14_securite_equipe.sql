@@ -120,3 +120,12 @@ alter function public.cc_tel_norm(text) set search_path = public;
 alter function public.cc_touch() set search_path = public;
 alter function public.cc_tel_trig() set search_path = public;
 alter function public.cc_docs_defaut(text) set search_path = public;
+
+-- Connexion par code dans le champ mot de passe, choix de l'identifiant, changement d'identifiant et de mot de passe
+-- (voir migrations cc_crm_corentin_identifiant_mdp et cc_crm_corentin_connexion_par_code appliquées le 15/12/2026)
+-- cc_norm_code(text)                       : code tolérant (minuscules, tiret, O/I/L pour 0/1)
+-- cc_code_valide(email, code)              : vérifie un code sans le consommer (anon)
+-- cc_activer_compte(email, code, mdp, ident): crée ou réinitialise le compte avec l'identifiant choisi (anon)
+-- cc_changer_mdp(actuel, nouveau)          : membre connecté, mot de passe actuel exigé, autres sessions fermées
+-- cc_changer_identifiant(nouveau, mdp)     : membre connecté, mot de passe exigé, identifiant unique
+-- cc_annuler_invitation(email)             : administrateur

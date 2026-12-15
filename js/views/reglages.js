@@ -1,5 +1,5 @@
 // Réglages : compte et sécurité, fiche Google, messages types, équipe (codes d'accès), export des données
-import { html, ic, esc, mount, $, toast, copier, openModal, closeModal, confirmer, ilya, dateCourte, plur, nom, telAff } from '../core.js';
+import { html, ic, esc, mount, $, toast, copier, openModal, closeModal, confirmer, ilya, dateCourte, plur, nom, telAff, identifiant, idCourt, forceMdp } from '../core.js';
 import { DB, sb, DEMO, saveReglages } from '../store.js';
 import { MODELES_DEFAUT, MODELES_NOMS, lienAvis } from '../logic.js';
 import { act, refresh, titreSec, chip } from '../ui.js';
@@ -11,14 +11,26 @@ export function render() {
   return html`<header class="page__h"><div><p class="eyebrow">Espace pro</p><h1 class="h1">Réglages</h1></div></header>
   <div class="grid grid--reg">
     <div class="col">
-      <section class="card sec">${titreSec('Mon compte')}
-        <dl class="facts facts--col"><div><dt>Nom</dt><dd>${(DB.moi && DB.moi.nom) || '—'}</dd></div><div><dt>Identifiant</dt><dd id="moi-email">${(DB.moi && DB.moi.email) || '—'}</dd></div>
+      <section class="card sec" id="compte">${titreSec('Mon compte')}
+        <dl class="facts facts--col"><div><dt>Nom</dt><dd>${(DB.moi && DB.moi.nom) || '—'}</dd></div>
+          <div><dt>Identifiant de connexion</dt><dd id="moi-email"><b>${idCourt((DB.moi && DB.moi.email) || '') || '—'}</b></dd></div>
           <div><dt>Rôle</dt><dd>${admin ? 'Administrateur' : 'Collaborateur'}</dd></div></dl>
-        <form class="form" data-submit="mdp" novalidate autocomplete="off">
-          <div class="f f--half"><label for="mdp1">Nouveau mot de passe</label><input id="mdp1" name="mdp1" type="password" autocomplete="new-password" minlength="10"></div>
-          <div class="f f--half"><label for="mdp2">Confirmer</label><input id="mdp2" name="mdp2" type="password" autocomplete="new-password" minlength="10"></div>
-          <div class="row row--end"><button class="btn btn--ghost btn--sm" type="submit">Changer le mot de passe</button></div>
-        </form>
+        <details class="reg-det"><summary>Changer d’identifiant</summary>
+          <form class="form" data-submit="ident" novalidate autocomplete="off">
+            <div class="f f--half"><label for="id-n">Nouvel identifiant</label><input id="id-n" name="ident" type="text" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="corentin" required><small>Un mot simple suffit, ou une adresse e-mail.</small></div>
+            <div class="f f--half"><label for="id-m">Mot de passe actuel</label><input id="id-m" name="mdp" type="password" autocomplete="current-password" required></div>
+            <div class="row row--end"><button class="btn btn--dark btn--sm" type="submit">Changer l’identifiant</button></div>
+          </form></details>
+        <details class="reg-det"><summary>Changer le mot de passe</summary>
+          <form class="form" data-submit="mdp" novalidate autocomplete="off">
+            <input type="text" name="u" autocomplete="username" value="${(DB.moi && DB.moi.email) || ''}" hidden>
+            <div class="f"><label for="mdp0">Mot de passe actuel</label><input id="mdp0" name="mdp0" type="password" autocomplete="current-password" required></div>
+            <div class="f f--half"><label for="mdp1">Nouveau mot de passe</label><input id="mdp1" name="mdp1" type="password" autocomplete="new-password" minlength="10" data-inp="force-mdp" required>
+              <div class="force" data-n="0"><span class="force__bar"><i></i></span><small class="force__txt">10 caractères minimum</small></div></div>
+            <div class="f f--half"><label for="mdp2">Confirmer</label><input id="mdp2" name="mdp2" type="password" autocomplete="new-password" minlength="10" required></div>
+            <div class="row row--end"><button class="btn btn--dark btn--sm" type="submit">Changer le mot de passe</button></div>
+            <small class="muted">Vos autres appareils seront déconnectés, celui-ci reste connecté.</small>
+          </form></details>
       </section>
 
       <section class="card sec">${titreSec('Sécurité')}
@@ -55,11 +67,11 @@ export function render() {
         <div id="equipe"><p class="muted">Chargement…</p></div>
         <form class="form" data-submit="inviter" novalidate>
           <div class="fs__t">Donner un accès</div>
-          <div class="f f--half"><label for="inv-email">Identifiant (e-mail)</label><input id="inv-email" name="email" type="email" required placeholder="prenom@vendre-maison-saumur.fr" autocomplete="off"></div>
+          <div class="f f--half"><label for="inv-email">Identifiant</label><input id="inv-email" name="email" type="text" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="prenom" autocomplete="off"></div>
           <div class="f f--half"><label for="inv-nom">Nom</label><input id="inv-nom" name="nom" required autocomplete="off"></div>
           <div class="f f--half"><label for="inv-role">Rôle</label><select id="inv-role" name="role"><option value="conseiller">Collaborateur</option><option value="admin">Administrateur</option></select></div>
           <div class="f f--half f--end"><button class="btn btn--dark" type="submit">Créer un code d’accès</button></div>
-          <small class="muted">Le code est valable 7 jours et 5 essais. Envoyer un nouveau code à quelqu’un réinitialise aussi son mot de passe et sa double authentification (téléphone perdu).</small>
+          <small class="muted">Le code est valable 7 jours et 5 essais. La personne le tape à la place du mot de passe, puis choisit son identifiant et son mot de passe. Pour un mot de passe oublié ou un téléphone perdu, créez-lui simplement un nouveau code.</small>
         </form>
       </section>` : ''}
 
@@ -101,32 +113,46 @@ async function chargerEquipe() {
   if (eq.error) { mount($('#equipe'), html`<p class="muted">Équipe indisponible.</p>`); return; }
   const moi = DB.moi && DB.moi.user_id;
   mount($('#equipe'), html`<ul class="team">${(eq.data || []).map((m) => html`<li class="team__m ${m.actif ? '' : 'is-off'}">
-      <div><b>${m.nom}</b><span class="muted">${m.email}</span><small class="muted">${m.role === 'admin' ? 'Administrateur' : 'Collaborateur'} · ${m.derniere_connexion ? 'connecté ' + ilya(m.derniere_connexion) : 'jamais connecté'} · ${m.double_auth ? 'double authentification active' : 'double authentification à configurer'}</small></div>
+      <div><b>${m.nom}</b><span class="muted">Identifiant : ${idCourt(m.email)}</span><small class="muted">${m.role === 'admin' ? 'Administrateur' : 'Collaborateur'} · ${m.derniere_connexion ? 'connecté ' + ilya(m.derniere_connexion) : 'jamais connecté'} · ${m.double_auth ? 'double authentification active' : 'double authentification à configurer'}</small></div>
       ${m.user_id === moi ? chip('Vous', 'line') : html`<div class="acts">
         ${m.double_auth ? html`<button class="btn btn--link btn--sm" type="button" data-act="reset-2fa" data-id="${m.user_id}" data-nom="${m.nom}">Téléphone perdu</button>` : ''}
         <button class="btn btn--ghost btn--sm" type="button" data-act="acces" data-id="${m.user_id}" data-on="${m.actif ? '0' : '1'}" data-nom="${m.nom}">${m.actif ? 'Retirer l’accès' : 'Rétablir l’accès'}</button></div>`}
     </li>`)}</ul>
-    ${(inv.data || []).length ? html`<div class="sub"><span class="label">Codes en attente</span>${inv.data.map((i) => html`<p class="small">${i.nom} · ${i.email} · expire ${ilya(i.expire_le).replace('il y a', 'dans')}</p>`)}</div>` : ''}`);
+    ${(inv.data || []).length ? html`<div class="sub"><span class="label">Codes d’accès en attente</span>${inv.data.map((i) => html`<div class="inv"><p class="small"><b>${i.nom}</b> · ${idCourt(i.email)} · valable jusqu’au ${dateCourte(i.expire_le)}</p><button class="btn btn--link btn--sm" type="button" data-act="inv-annuler" data-email="${i.email}" data-nom="${i.nom}">Annuler le code</button></div>`)}</div>` : ''}`);
 }
 
 function afficherCode(email, nomM, code) {
   const lien = location.origin + '/';
-  const msg = 'Bonjour ' + nomM.split(' ')[0] + ',\nVoici votre accès à l’espace pro : ' + lien + '\nIdentifiant : ' + email + '\nCode d’activation : ' + code + ' (valable 7 jours)\nÀ la première connexion, choisissez « Première connexion », puis votre mot de passe, puis scannez le QR code avec Google Authenticator ou l’app Mots de passe de l’iPhone.';
-  const w = openModal('Code d’accès créé', html`<div class="code-box"><span class="label">Code d’activation</span><b class="code">${code}</b><small class="muted">Affiché une seule fois. Il n’est stocké que sous forme chiffrée.</small></div>
-    <div class="f"><label for="code-msg">Message à transmettre</label><textarea id="code-msg" rows="6" readonly>${msg}</textarea></div>
+  const msg = 'Bonjour ' + nomM.split(' ')[0] + ',\nVoici votre accès à l’espace pro : ' + lien + '\n\n1. Identifiant : ' + idCourt(email) + '\n2. À la place du mot de passe, tapez ce code d’accès : ' + code + ' (valable 7 jours)\n3. Choisissez votre mot de passe.\n4. Installez Google Authenticator (ou utilisez l’app Mots de passe de l’iPhone) pour le code de sécurité à 6 chiffres.';
+  const w = openModal('Code d’accès créé', html`<div class="code-box"><span class="label">Code d’accès de ${nomM}</span><b class="code">${code}</b><small class="muted">Affiché une seule fois. Il n’est stocké que chiffré.</small></div>
+    <div class="f"><label for="code-msg">Message à lui envoyer</label><textarea id="code-msg" rows="8" readonly>${msg}</textarea></div>
     <div class="row row--end"><button class="btn btn--dark" type="button" data-copier>Copier le message</button></div>`, { noFocus: true });
   w.querySelector('[data-copier]').addEventListener('click', () => copier(msg));
 }
 
+act('force-mdp', (el) => { const r = forceMdp(el.value); const b = el.parentElement.querySelector('.force'); if (b) { b.dataset.n = r.n; b.querySelector('.force__txt').textContent = r.txt || '10 caractères minimum'; } });
 act('mdp', async (f) => {
-  const a = f.mdp1.value, b = f.mdp2.value;
-  if (a.length < 10) { toast('Au moins 10 caractères', 'err'); return; }
-  if (a !== b) { toast('Les deux mots de passe sont différents', 'err'); return; }
+  if (!f.mdp0.value) { toast('Tapez votre mot de passe actuel', 'err'); return; }
+  if (f.mdp1.value.length < 10) { toast('Le nouveau mot de passe doit faire au moins 10 caractères', 'err'); return; }
+  if (f.mdp1.value !== f.mdp2.value) { toast('Les deux mots de passe sont différents', 'err'); return; }
   if (DEMO) { toast('Mode démonstration'); return; }
-  const { error } = await sb.auth.updateUser({ password: a });
-  if (error) { toast(error.message.includes('different') ? 'Choisissez un mot de passe différent de l’actuel' : 'Changement impossible : ' + error.message, 'err', 5000); return; }
+  const { data, error } = await sb.rpc('cc_changer_mdp', { p_actuel: f.mdp0.value, p_nouveau: f.mdp1.value });
+  if (error || !data || !data.ok) { toast((data && data.erreur) || 'Changement impossible, réessayez', 'err', 5000); return; }
   f.reset();
-  toast('Mot de passe changé');
+  f.closest('details').open = false;
+  toast('Mot de passe changé. Vos autres appareils sont déconnectés.', 'ok', 5000);
+});
+act('ident', async (f) => {
+  const nouvel = identifiant(f.ident.value);
+  if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(nouvel)) { toast('Identifiant invalide : lettres, chiffres, point ou tiret', 'err'); return; }
+  if (!f.mdp.value) { toast('Tapez votre mot de passe actuel', 'err'); return; }
+  if (DEMO) { DB.moi.email = nouvel; toast('Identifiant changé'); refresh(); return; }
+  const { data, error } = await sb.rpc('cc_changer_identifiant', { p_nouveau: nouvel, p_mdp: f.mdp.value });
+  if (error || !data || !data.ok) { toast((data && data.erreur) || 'Changement impossible, réessayez', 'err', 5000); return; }
+  DB.moi.email = data.identifiant;
+  try { await sb.auth.refreshSession(); } catch (e) { /* la session reste valable */ }
+  toast('Identifiant changé : connectez-vous désormais avec « ' + idCourt(data.identifiant) + ' »', 'ok', 6000);
+  refresh();
 });
 act('place', async (f) => { await saveReglages({ google_place_id: f.place.value.trim() }); toast('Fiche Google enregistrée'); refresh(); });
 act('modeles', async (f) => {
@@ -146,12 +172,19 @@ act('deco-partout', async () => {
   location.reload();
 });
 act('inviter', async (f) => {
-  const email = f.email.value.trim().toLowerCase(), n = f.nom.value.trim();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !n) { toast('Identifiant (e-mail) et nom requis', 'err'); return; }
+  const email = identifiant(f.email.value), n = f.nom.value.trim();
+  if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email) || !n) { toast('Identifiant et nom requis', 'err'); return; }
   const { data, error } = await sb.rpc('cc_inviter', { p_email: email, p_nom: n, p_role: f.role.value });
   if (error || !data || !data.ok) { toast('Création impossible', 'err'); return; }
   f.reset();
   afficherCode(email, n, data.code);
+  chargerEquipe();
+});
+act('inv-annuler', async (el) => {
+  if (!(await confirmer('Annuler le code d’accès de ' + el.dataset.nom + ' ? Il ne fonctionnera plus.', 'Annuler le code', true))) return;
+  const { data, error } = await sb.rpc('cc_annuler_invitation', { p_email: el.dataset.email });
+  if (error || !data || !data.ok) { toast('Action impossible', 'err'); return; }
+  toast('Code annulé');
   chargerEquipe();
 });
 act('acces', async (el) => {
