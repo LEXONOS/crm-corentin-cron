@@ -10,6 +10,7 @@ import * as Biens from './views/biens.js';
 import * as Rel from './views/relances.js';
 import * as Est from './views/estimations.js';
 import * as Avis from './views/avis.js';
+import * as Pige from './views/pige.js';
 import * as Reg from './views/reglages.js';
 import { formContact, formAcquereur, formBien, formEstimation } from './forms.js';
 
@@ -234,7 +235,8 @@ async function demarrer() {
 
 const NAV = [
   ['#/', 'Aujourd’hui', 'sun', 'jour'], ['#/contacts', 'Contacts', 'users', 'contacts'], ['#/acquereurs', 'Acquéreurs', 'target', 'acquereurs'],
-  ['#/biens', 'Biens et mandats', 'house', 'biens'], ['#/relances', 'Relances', 'bell', 'relances'], ['#/agenda', 'Agenda', 'cal', 'agenda'],
+  ['#/biens', 'Biens et mandats', 'house', 'biens'], ['#/prospection', 'Prospection', 'pin', 'prospection'],
+  ['#/relances', 'Relances', 'bell', 'relances'], ['#/agenda', 'Agenda', 'cal', 'agenda'],
   ['#/estimations', 'Estimations', 'key', 'estimations'], ['#/avis', 'Avis Google', 'star', 'avis'], ['#/reglages', 'Réglages', 'gear', 'reglages'],
 ];
 const NAV_MOBILE = ['jour', 'contacts', 'biens', 'relances'];
@@ -267,7 +269,7 @@ function route() {
     '': ['jour', () => Jour.render()], contacts: ['contacts', () => Contacts.liste()], contact: ['contacts', () => Contacts.fiche(id)],
     acquereurs: ['acquereurs', () => Acq.render()], biens: ['biens', () => Biens.liste()], bien: ['biens', () => Biens.fiche(id)],
     relances: ['relances', () => Rel.relances()], agenda: ['agenda', () => Rel.agenda()], estimations: ['estimations', () => Est.render()],
-    avis: ['avis', () => Avis.render()], reglages: ['reglages', () => Reg.render()],
+    prospection: ['prospection', () => Pige.render()], avis: ['avis', () => Avis.render()], reglages: ['reglages', () => Reg.render()],
   };
   const [key, view] = R[p] || R[''];
   courant = { key, view, section, apres: key === 'reglages' ? Reg.apres : null };
@@ -297,6 +299,7 @@ function majBadges() {
   const set = (k, n) => $$('[data-badge="' + k + '"]').forEach((b) => { b.textContent = n ? String(n) : ''; b.classList.toggle('is-on', !!n); });
   set('jour', leads);
   set('relances', rel);
+  set('prospection', (DB.pistes || []).filter((p) => p.statut === 'nouveau').length);
   set('avis', DB.avis.filter((a) => a.statut === 'a_demander').length);
   document.title = (leads ? '(' + leads + ') ' : '') + 'Espace pro · Corentin Cron';
 }

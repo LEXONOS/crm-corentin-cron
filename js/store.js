@@ -8,12 +8,12 @@ export const sb = window.supabase.createClient(CONFIG.url, CONFIG.key, {
 export const TABLES = {
   contacts: 'cc_contacts', acquereurs: 'cc_acquereurs', biens: 'cc_biens', documents: 'cc_documents',
   estimations: 'cc_estimations', taches: 'cc_taches', interactions: 'cc_interactions',
-  propositions: 'cc_propositions', avis: 'cc_avis', leads: 'cc_leads',
+  propositions: 'cc_propositions', avis: 'cc_avis', leads: 'cc_leads', pistes: 'cc_pistes',
 };
 
 export const DB = {
   contacts: [], acquereurs: [], biens: [], documents: [], estimations: [], taches: [], interactions: [],
-  propositions: [], avis: [], leads: [], reglages: {}, membres: [], moi: null, charge: false,
+  propositions: [], avis: [], leads: [], pistes: [], reglages: {}, pigeConfig: {}, membres: [], moi: null, charge: false,
 };
 
 // Mode démonstration (local uniquement) : données en mémoire, aucune écriture réelle
@@ -35,7 +35,7 @@ async function lire(table, q) {
 export async function loadAll() {
   if (DEMO) { DB.charge = true; return; }
   const depuis = new Date(Date.now() - 60 * 864e5).toISOString();
-  const [contacts, acquereurs, biens, documents, estimations, taches, interactions, propositions, avis, leads, reg, membres] = await Promise.all([
+  const [contacts, acquereurs, biens, documents, estimations, taches, interactions, propositions, avis, leads, pistes, pcfg, reg, membres] = await Promise.all([
     lire('cc_contacts', (q) => q.order('created_at', { ascending: false }).limit(3000)),
     lire('cc_acquereurs', (q) => q.order('created_at', { ascending: false })),
     lire('cc_biens', (q) => q.order('created_at', { ascending: false })),
@@ -46,11 +46,14 @@ export async function loadAll() {
     lire('cc_propositions', (q) => q.order('created_at', { ascending: false })),
     lire('cc_avis', (q) => q.order('created_at', { ascending: false })),
     lire('cc_leads', (q) => q.order('created_at', { ascending: false }).limit(300)),
+    lire('cc_pistes', (q) => q.order('score', { ascending: false }).limit(2000)),
+    lire('cc_pige_config', (q) => q.eq('id', 1)),
     lire('cc_reglages', (q) => q.eq('id', 1)),
     lire('cc_membres', (q) => q),
   ]);
-  Object.assign(DB, { contacts, acquereurs, biens, documents, estimations, taches, interactions, propositions, avis, leads, membres });
+  Object.assign(DB, { contacts, acquereurs, biens, documents, estimations, taches, interactions, propositions, avis, leads, pistes, membres });
   DB.reglages = (reg[0] && reg[0].data) || {};
+  DB.pigeConfig = pcfg[0] || {};
   DB.charge = true;
 }
 
@@ -139,6 +142,7 @@ export async function rafraichir(keys) {
     propositions: () => lire('cc_propositions', (x) => x.order('created_at', { ascending: false })),
     avis: () => lire('cc_avis', (x) => x.order('created_at', { ascending: false })),
     leads: () => lire('cc_leads', (x) => x.order('created_at', { ascending: false }).limit(300)),
+    pistes: () => lire('cc_pistes', (x) => x.order('score', { ascending: false }).limit(2000)),
   };
   const res = await Promise.all(keys.map((k) => q[k]().catch(() => null)));
   keys.forEach((k, i) => { if (res[i]) DB[k] = res[i]; });
