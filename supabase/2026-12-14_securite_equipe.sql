@@ -108,3 +108,15 @@ grant execute on function public.cc_invitations_en_cours() to authenticated;
 grant execute on function public.cc_acces(uuid, boolean) to authenticated;
 grant execute on function public.cc_reset_2fa(uuid) to authenticated;
 grant execute on function public.cc_activer(text, text, text) to anon, authenticated;
+
+-- Durcissement : fonctions de déclencheur non appelables par l'API, chemin de recherche figé
+revoke execute on function public.cc_bien_auto() from public, anon, authenticated;
+revoke execute on function public.cc_estim_auto() from public, anon, authenticated;
+revoke execute on function public.cc_lead_avant() from public, anon, authenticated;
+revoke execute on function public.cc_lead_traiter() from public, anon, authenticated;
+revoke execute on function public.cc_touch() from public, anon, authenticated;
+revoke execute on function public.cc_tel_trig() from public, anon, authenticated;
+alter function public.cc_tel_norm(text) set search_path = public;
+alter function public.cc_touch() set search_path = public;
+alter function public.cc_tel_trig() set search_path = public;
+alter function public.cc_docs_defaut(text) set search_path = public;
